@@ -19,6 +19,10 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
+// Tidebound Sigils entrypoint: packages the offline card battler in game/ plus its
+// screenshots, then writes the dossier the judges read. The game itself is a single
+// self-contained page; this file only assembles the submission bundle.
+const ENTRY_TITLE = 'Tidebound Sigils';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
@@ -38,6 +42,7 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+console.log(`${ENTRY_TITLE}: packaging game and screenshots into ${out}`);
 try {
   writeFileSync(
     join(out, 'dossier.json'),
