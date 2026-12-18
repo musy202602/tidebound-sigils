@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidebound Sigils — a card duel of three shrines</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --ink:#f4ead5; --dim:#b9a888; --gold:#e8b64c; --panel:rgba(20,16,34,.82);
+    --ember:#e4572e; --tide:#2e86ab; --thorn:#5a9367; --star:#9b5de5;
+  }
+  body{
+    font-family: Georgia, "Times New Roman", serif; color:var(--ink);
+    background:
+      radial-gradient(1100px 500px at 50% -10%, #3b2a63 0%, transparent 60%),
+      radial-gradient(800px 420px at 85% 110%, #173f4d 0%, transparent 55%),
+      linear-gradient(180deg,#14102a 0%,#0d0a1e 55%,#0a1420 100%);
+    min-height:100vh; overflow-x:hidden;
+  }
+  #app{max-width:1180px;margin:0 auto;padding:14px 18px 20px;position:relative}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  h1{font-size:30px;letter-spacing:3px;color:var(--gold);text-shadow:0 2px 14px rgba(232,182,76,.35)}
+  h1 small{display:block;font-size:12px;letter-spacing:4px;color:var(--dim);font-weight:normal}
+  .btn{background:linear-gradient(180deg,#4a3566,#33234d);color:var(--ink);border:1px solid var(--gold);
+    border-radius:10px;padding:9px 18px;font-family:inherit;font-size:15px;cursor:pointer}
+  .btn:hover{filter:brightness(1.25)} .btn:disabled{opacity:.45;cursor:default}
+  .btn.primary{background:linear-gradient(180deg,#c98a2d,#9a6414);color:#fff8e7;font-weight:bold}
+  /* scoreboard */
+  #scores{display:flex;justify-content:space-between;align-items:stretch;gap:12px;margin:12px 0}
+  .side{flex:1;background:var(--panel);border:1px solid rgba(232,182,76,.4);border-radius:14px;padding:10px 16px}
+  .side .who{font-size:13px;letter-spacing:3px;color:var(--dim)}
+  .side .life{font-size:34px;color:var(--gold);line-height:1.1}
+  .side .sub{font-size:13px;color:var(--dim)}
+  #roundbox{text-align:center;align-self:center;font-size:15px;color:var(--dim);min-width:170px}
+  #roundbox b{color:var(--ink);font-size:19px}
+  /* shrines */
+  #shrines{display:flex;gap:14px;justify-content:center;margin:6px 0 4px}
+  .shrine{width:210px;min-height:196px;border-radius:16px;padding:12px;text-align:center;cursor:pointer;
+    border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);transition:.18s;position:relative}
+  .shrine .name{letter-spacing:3px;font-size:14px}
+  .shrine .rule{font-size:12px;color:var(--dim);margin:3px 0 8px}
+  .shrine.ember{border-color:var(--ember)} .shrine.tide{border-color:var(--tide)}
+  .shrine.thorn{border-color:var(--thorn)} .shrine.star{border-color:var(--star)}
+  .shrine.armed{box-shadow:0 0 0 2px var(--gold),0 0 26px rgba(232,182,76,.45);transform:translateY(-3px)}
+  .shrine .slot{min-height:118px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center}
+  .played{width:150px;border-radius:10px;padding:7px 9px;font-size:13px;background:rgba(0,0,0,.45);
+    border:1px solid rgba(255,255,255,.25)}
+  .played .pow{font-size:21px;color:var(--gold);font-weight:bold}
+  .played.win{border-color:var(--gold);box-shadow:0 0 14px rgba(232,182,76,.5)}
+  .vs{font-size:11px;letter-spacing:2px;color:var(--dim)}
+  /* hands */
+  .handlabel{font-size:12px;letter-spacing:3px;color:var(--dim);margin:10px 2px 5px}
+  #foehand{display:flex;gap:8px;justify-content:center;min-height:64px}
+  .back{width:52px;height:72px;border-radius:8px;border:1px solid rgba(232,182,76,.55);
+    background:repeating-linear-gradient(45deg,#2c1f4d 0 7px,#231842 7px 14px);
+    display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--gold)}
+  #hand{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;min-height:196px}
+  .card{width:148px;height:196px;border-radius:14px;padding:11px;cursor:pointer;position:relative;
+    border:2px solid rgba(255,255,255,.25);transition:.16s;color:#fff;
+    display:flex;flex-direction:column;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+  .card:hover{transform:translateY(-8px)}
+  .card.sel{transform:translateY(-14px);box-shadow:0 0 0 2px var(--gold),0 14px 28px rgba(0,0,0,.6)}
+  .card.ember{background:linear-gradient(165deg,#8f2f14,#5c1a0b)}
+  .card.tide{background:linear-gradient(165deg,#175a7a,#0d3549)}
+  .card.thorn{background:linear-gradient(165deg,#2f5c3a,#18351f)}
+  .card.star{background:linear-gradient(165deg,#5b2f96,#33165c)}
+  .card .cost{position:absolute;top:8px;right:10px;width:27px;height:27px;border-radius:50%;
+    background:var(--gold);color:#3a2703;font-weight:bold;display:flex;align-items:center;justify-content:center}
+  .card .glyph{font-size:42px;text-align:center;margin:8px 0 2px;text-shadow:0 3px 10px rgba(0,0,0,.6)}
+  .card .cname{font-size:16px;font-weight:bold;text-align:center;line-height:1.15}
+  .card .suit{text-align:center;font-size:11px;letter-spacing:3px;opacity:.85;text-transform:uppercase}
+  .card .text{font-size:12px;text-align:center;color:#f0e4c8;margin-top:6px;line-height:1.3}
+  .card .power{margin-top:auto;display:flex;justify-content:space-between;align-items:end}
+  .card .power b{font-size:29px;color:var(--gold)}
+  .card .key{font-size:11px;opacity:.7;border:1px solid rgba(255,255,255,.4);border-radius:4px;padding:0 5px}
+  #log{min-height:26px;text-align:center;font-size:16px;color:var(--ink);margin:10px 0 2px}
+  #actions{text-align:center;margin-top:6px;display:flex;gap:10px;justify-content:center}
+  /* overlays */
+  .overlay{position:fixed;inset:0;background:rgba(6,4,16,.78);display:flex;align-items:center;justify-content:center;z-index:5}
+  .sheet{background:linear-gradient(180deg,#241a42,#160f2c);border:1px solid var(--gold);border-radius:20px;
+    padding:34px 44px;text-align:center;max-width:640px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+  .sheet h2{font-size:44px;letter-spacing:4px;color:var(--gold);margin-bottom:8px}
+  .sheet p{color:var(--ink);line-height:1.55;margin:8px 0}
+  .sheet .rules{text-align:left;font-size:14.5px;color:#e6d9ba;margin:14px auto;max-width:520px;line-height:1.65}
+  .hidden{display:none!important}
+  .suits{display:flex;gap:16px;justify-content:center;font-size:26px;margin:10px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>TIDEBOUND SIGILS<small>A CARD DUEL OF THREE SHRINES</small></h1>
+    <div>
+      <button class="btn" id="soundBtn">Sound: on</button>
+      <button class="btn" id="rulesBtn">How to play</button>
+      <button class="btn" id="newBtn">New match</button>
+    </div>
+  </header>
+
+  <div id="scores">
+    <div class="side"><div class="who">YOU · SIGIL-KEEPER</div>
+      <div class="life" id="youLife">♥ 12</div><div class="sub" id="youSub">Shrines claimed: 0</div></div>
+    <div id="roundbox"><b id="roundTxt">Round 1</b><br><span id="energyTxt">Energy ◆◆◆</span><br>
+      <span>First to empty the rival's heart wins</span></div>
+    <div class="side" style="text-align:right"><div class="who">THE DROWNED ORACLE</div>
+      <div class="life" id="foeLife">♥ 12</div><div class="sub" id="foeSub">Shrines claimed: 0</div></div>
+  </div>
+
+  <div class="handlabel">THE ORACLE'S HAND</div>
+  <div id="foehand"></div>
+
+  <div id="shrines"></div>
+  <div id="log">Pick a card, then choose a shrine to contest.</div>
+
+  <div class="handlabel">YOUR HAND — keys 1–5 select, Enter plays</div>
+  <div id="hand"></div>
+  <div id="actions">
+    <button class="btn primary" id="playBtn" disabled>Play selected card</button>
+    <button class="btn" id="passBtn">Yield the round</button>
+  </div>
+</div>
+
+<div class="overlay" id="titleScr">
+  <div class="sheet">
+    <h2>TIDEBOUND<br>SIGILS</h2>
+    <div class="suits"><span style="color:var(--ember)">♨</span><span style="color:var(--tide)">≈</span>
+      <span style="color:var(--thorn)">❦</span><span style="color:var(--star)">✦</span></div>
+    <p>Three shrines rise from the tide. Each round you and the Drowned Oracle
+       secretly commit one card to a shrine — the stronger sigil claims it and
+       wounds the loser's heart.</p>
+    <div class="rules">
+      • A card played to its <b>own suit's shrine</b> resonates: <b>+3 power</b>.<br>
+      • Ember scorches Thorn, Thorn chokes Tide, Tide quenches Ember,
+        Star outshines all but fades alone: <b>+2 power</b> when it beats the rival suit.<br>
+      • Winning a shrine deals the <b>power difference</b> as heart damage.<br>
+      • Energy grows each round; strong cards cost more. Empty the Oracle's
+        12 hearts before it empties yours.
+    </div>
+    <button class="btn primary" id="startBtn" style="font-size:19px;padding:13px 34px">Begin the duel</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScr">
+  <div class="sheet">
+    <h2 id="endTitle">VICTORY</h2>
+    <p id="endText"></p>
+    <p id="endStats" style="color:var(--dim)"></p>
+    <button class="btn primary" id="againBtn" style="font-size:18px;padding:12px 30px">Duel again</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const SUITS = {
+  ember:{glyph:"♨", label:"Ember", beats:"thorn"},
+  tide:{glyph:"≈", label:"Tide", beats:"ember"},
+  thorn:{glyph:"❦", label:"Thorn", beats:"tide"},
+  star:{glyph:"✦", label:"Star", beats:"*"}
+};
+const NAMES = {
+  ember:["Cinder Imp","Ash Herald","Pyre Knight","Magma Serpent","Sunfall Titan"],
+  tide:["Mist Sprite","Reef Singer","Drowned Bell","Leviathan Pup","Moonlit Deluge"],
+  thorn:["Briar Cub","Moss Warden","Thorn Matriarch","Gravewood Stag","Verdant Colossus"],
+  star:["Pale Comet","Void Astrologer","Eclipse Hound","Nebula Weaver","The Ninth Star"]
+};
+const FLAVOR = ["It remembers the shore.","The tide keeps its promises.","Roots drink deep.",
+  "It fell, and kept falling upward.","Warm as a held breath.","Salt, song, and patience."];
+const params = new URLSearchParams(location.search);
+let seed = parseInt(params.get("seed") || "20261218", 10) >>> 0;
+function rnd(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function buildDeck(){
+  const deck = [];
+  for(const suit of Object.keys(SUITS))
+    NAMES[suit].forEach((name,i)=>{
+      deck.push({name, suit, cost:i+1, power:2+i*2+Math.floor(rnd()*2),
+                 text:FLAVOR[Math.floor(rnd()*FLAVOR.length)]});
+      deck.push({name:name+" II", suit, cost:i+1, power:2+i*2+Math.floor(rnd()*2),
+                 text:FLAVOR[Math.floor(rnd()*FLAVOR.length)]});
+    });
+  return shuffle(deck);
+}
+
+let S;
+function newMatch(){
+  const shrineSuits = shuffle(Object.keys(SUITS)).slice(0,3);
+  S = { round:1, energy:3, youLife:12, foeLife:12, youClaims:0, foeClaims:0,
+        deck:buildDeck(), foeDeck:buildDeck(), hand:[], foeHand:[],
+        shrines:shrineSuits.map(s=>({suit:s, you:null, foe:null})),
+        sel:-1, selShrine:-1, busy:false, over:false };
+  draw(S.hand, S.deck, 5); draw(S.foeHand, S.foeDeck, 5);
+  render(); log("Pick a card, then choose a shrine to contest.");
+}
+function draw(hand, deck, n){ while(hand.length<n && deck.length) hand.push(deck.pop()); }
+function effPower(card, shrineSuit, rival){
+  let p = card.power;
+  if(card.suit === shrineSuit) p += 3;
+  if(rival){
+    const beats = SUITS[card.suit].beats;
+    if(beats === "*" || beats === rival.suit) p += 2;
+  }
+  return p;
+}
+
+/* ---------- sound (WebAudio, no files) ---------- */
+let soundOn = true, actx = null;
+function tone(f, t, d){
+  if(!soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = f; o.type = "sine";
+    g.gain.setValueAtTime(.12, actx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + t + d);
+    o.connect(g).connect(actx.destination);
+    o.start(actx.currentTime + t); o.stop(actx.currentTime + t + d);
+  }catch(e){}
+}
+const sfx = { play:()=>{tone(392,0,.18);tone(587,.09,.22);},
+              win:()=>{tone(523,0,.2);tone(659,.12,.2);tone(784,.24,.34);},
+              lose:()=>{tone(330,0,.25);tone(247,.16,.4);} };
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+function log(t){ $("log").textContent = t; }
+function cardHTML(c, i){
+  return `<div class="card ${c.suit}${i===S.sel?' sel':''}" data-i="${i}" role="button" aria-label="${c.name}">
+    <div class="cost">${c.cost}</div><div class="glyph">${SUITS[c.suit].glyph}</div>
+    <div class="cname">${c.name}</div><div class="suit">${SUITS[c.suit].label}</div>
+    <div class="text">${c.text}</div>
+    <div class="power"><span><b>${c.power}</b> power</span><span class="key">${i+1}</span></div></div>`;
+}
+function playedHTML(c, shrineSuit, rival, won){
+  if(!c) return `<div class="vs">— unclaimed —</div>`;
+  const eff = effPower(c, shrineSuit, rival);
+  return `<div class="played${won?' win':''}">${SUITS[c.suit].glyph} ${c.name}<br>
+    <span class="pow">${eff}</span> power${eff!==c.power?` <span class="vs">(${c.power} base)</span>`:""}</div>`;
+}
+function render(){
+  $("youLife").textContent = "♥ " + Math.max(0,S.youLife);
+  $("foeLife").textContent = "♥ " + Math.max(0,S.foeLife);
+  $("youSub").textContent = "Shrines claimed: " + S.youClaims;
+  $("foeSub").textContent = "Shrines claimed: " + S.foeClaims;
+  $("roundTxt").textContent = "Round " + S.round;
+  $("energyTxt").textContent = "Energy " + "◆".repeat(Math.min(S.energy,10)) + " (" + S.energy + ")";
+  $("foehand").innerHTML = S.foeHand.map(()=>`<div class="back">✦</div>`).join("");
+  $("shrines").innerHTML = S.shrines.map((sh,i)=>`
+    <div class="shrine ${sh.suit}${i===S.selShrine?' armed':''}" data-s="${i}">
+      <div class="name">${SUITS[sh.suit].glyph} ${SUITS[sh.suit].label.toUpperCase()} SHRINE</div>
+      <div class="rule">${SUITS[sh.suit].label} cards resonate here (+3)</div>
+      <div class="slot">${playedHTML(sh.foe, sh.suit, sh.you, sh.foeWon)}
+        <div class="vs">— versus —</div>
+        ${playedHTML(sh.you, sh.suit, sh.foe, sh.youWon)}</div>
+    </div>`).join("");
+  $("hand").innerHTML = S.hand.map(cardHTML).join("");
+  document.querySelectorAll(".card").forEach(el =>
+    el.onclick = ()=>{ if(!S.busy){ S.sel = +el.dataset.i; render(); maybeArm(); } });
+  document.querySelectorAll(".shrine").forEach(el =>
+    el.onclick = ()=>{ if(!S.busy){ S.selShrine = +el.dataset.s; render(); maybeArm(); } });
+  $("playBtn").disabled = !(S.sel>=0 && S.selShrine>=0 && !S.busy && !S.over);
+}
+function maybeArm(){
+  if(S.sel>=0 && S.selShrine>=0){
+    const c = S.hand[S.sel], sh = S.shrines[S.selShrine];
+    log(c.cost > S.energy
+      ? `${c.name} costs ${c.cost} energy — you have ${S.energy}. Pick a cheaper card or yield.`
+      : `${c.name} will strike the ${SUITS[sh.suit].label} Shrine at ${effPower(c, sh.suit, null)} power. Press Play.`);
+  }
+}
+
+/* ---------- oracle AI: best expected swing, with a little tide-madness ---------- */
+function oracleMove(){
+  let best = null;
+  S.foeHand.forEach((c,ci)=>{
+    if(c.cost > S.energy) return;
+    S.shrines.forEach((sh,si)=>{
+      const mine = effPower(c, sh.suit, null);
+      const guess = 4 + S.round;                       // expected rival power
+      let score = mine - guess + (c.suit===sh.suit ? 1.5 : 0) - c.cost*0.35 + rnd()*2.2;
+      if(!best || score > best.score) best = {ci, si, score};
+    });
+  });
+  return best;
+}
+
+function resolveRound(youCard, youShrine){
+  S.busy = true;
+  const mv = oracleMove();
+  let foeCard = null, foeShrine = -1;
+  if(mv){ foeCard = S.foeHand.splice(mv.ci,1)[0]; foeShrine = mv.si; }
+  if(youCard) S.shrines[youShrine].you = youCard;
+  if(foeCard) S.shrines[foeShrine].foe = foeCard;
+  render(); sfx.play();
+
+  setTimeout(()=>{
+    let msgs = [];
+    S.shrines.forEach(sh=>{
+      if(sh.you && sh.foe){
+        const yp = effPower(sh.you, sh.suit, sh.foe), fp = effPower(sh.foe, sh.suit, sh.you);
+        if(yp > fp){ sh.youWon = true; S.foeLife -= (yp-fp); S.youClaims++;
+          msgs.push(`Your ${sh.you.name} claims the ${SUITS[sh.suit].label} Shrine — Oracle loses ${yp-fp} ♥.`); }
+        else if(fp > yp){ sh.foeWon = true; S.youLife -= (fp-yp); S.foeClaims++;
+          msgs.push(`The Oracle's ${sh.foe.name} claims the ${SUITS[sh.suit].label} Shrine — you lose ${fp-yp} ♥.`); }
+        else msgs.push(`Deadlock at the ${SUITS[sh.suit].label} Shrine. The tide takes both cards.`);
+      } else if(sh.you){
+        sh.youWon = true; const dmg = Math.ceil(effPower(sh.you, sh.suit, null)/2);
+        S.foeLife -= dmg; S.youClaims++;
+        msgs.push(`Unopposed at the ${SUITS[sh.suit].label} Shrine — Oracle loses ${dmg} ♥.`);
+      } else if(sh.foe){
+        sh.foeWon = true; const dmg = Math.ceil(effPower(sh.foe, sh.suit, null)/2);
+        S.youLife -= dmg; S.foeClaims++;
+        msgs.push(`The Oracle strikes unopposed at the ${SUITS[sh.suit].label} Shrine — you lose ${dmg} ♥.`);
+      }
+    });
+    if(!msgs.length) msgs.push("Both duelists watch the tide. Nothing is claimed.");
+    render();
+    log(msgs.join(" "));
+    if(S.foeLife <= 0 || S.youLife <= 0) return endMatch();
+    setTimeout(nextRound, 1900);
+  }, 900);
+}
+function nextRound(){
+  S.round++; S.energy = Math.min(3 + S.round - 1, 8);
+  S.shrines.forEach(sh=>{ sh.you = sh.foe = null; sh.youWon = sh.foeWon = false; });
+  draw(S.hand, S.deck, 5); draw(S.foeHand, S.foeDeck, 5);
+  S.sel = S.selShrine = -1; S.busy = false;
+  if(!S.hand.length && !S.foeHand.length) return endMatch(true);
+  render(); log(`Round ${S.round}. Energy rises to ${S.energy}. Choose your sigil.`);
+}
+function endMatch(deckOut){
+  S.over = true; render();
+  const won = S.foeLife <= 0 || (deckOut && S.youLife > S.foeLife);
+  const drawGame = deckOut && S.youLife === S.foeLife;
+  $("endTitle").textContent = drawGame ? "THE TIDE DECIDES NOTHING" : won ? "VICTORY" : "DEFEAT";
+  $("endText").textContent = drawGame
+    ? "Both hearts still beat as the last card sinks. The shrines keep their secret."
+    : won ? "The Drowned Oracle bows beneath the waves. The three shrines burn with your sigils."
+          : "Cold water closes over your sigils. The Oracle keeps the shrines — this time.";
+  $("endStats").textContent =
+    `Rounds: ${S.round} · Shrines claimed — you ${S.youClaims}, Oracle ${S.foeClaims} · Hearts left — you ${Math.max(0,S.youLife)}, Oracle ${Math.max(0,S.foeLife)}`;
+  $("endScr").classList.remove("hidden");
+  won ? sfx.win() : sfx.lose();
+}
+
+/* ---------- controls ---------- */
+$("playBtn").onclick = ()=>{
+  if(S.sel<0 || S.selShrine<0 || S.busy) return;
+  const c = S.hand[S.sel];
+  if(c.cost > S.energy){ log(`Not enough energy for ${c.name}.`); return; }
+  S.hand.splice(S.sel,1);
+  const si = S.selShrine; S.sel = S.selShrine = -1;
+  resolveRound(c, si);
+};
+$("passBtn").onclick = ()=>{ if(!S.busy && !S.over){ S.sel = S.selShrine = -1; resolveRound(null,-1); } };
+$("startBtn").onclick = ()=>{ $("titleScr").classList.add("hidden"); tone(523,0,.25); };
+$("againBtn").onclick = ()=>{ $("endScr").classList.add("hidden"); newMatch(); };
+$("newBtn").onclick = ()=>{ $("endScr").classList.add("hidden"); $("titleScr").classList.add("hidden"); newMatch(); };
+$("rulesBtn").onclick = ()=> $("titleScr").classList.remove("hidden");
+$("soundBtn").onclick = e=>{ soundOn = !soundOn; e.target.textContent = "Sound: " + (soundOn?"on":"off"); };
+document.addEventListener("keydown", e=>{
+  if(!$("titleScr").classList.contains("hidden")){ if(e.key==="Enter") $("startBtn").click(); return; }
+  const n = parseInt(e.key,10);
+  if(n>=1 && n<=S.hand.length && !S.busy){ S.sel = n-1; render(); maybeArm(); }
+  if(e.key==="Enter" && !$("playBtn").disabled) $("playBtn").click();
+});
+
+/* ---------- boot + screenshot scenes (?scene=title|battle|victory|defeat) ---------- */
+newMatch();
+const scene = params.get("scene");
+if(scene === "battle" || scene === "victory" || scene === "defeat"){
+  $("titleScr").classList.add("hidden");
+  // stage a readable mid-duel tableau
+  S.round = 4; S.energy = 6; S.youLife = 9; S.foeLife = 7; S.youClaims = 3; S.foeClaims = 2;
+  const pick = (suit,i)=>({name:NAMES[suit][i], suit, cost:i+1, power:2+i*2, text:FLAVOR[i]});
+  S.shrines = [
+    {suit:"ember", you:pick("ember",3), foe:pick("tide",2), youWon:true},
+    {suit:"tide",  you:pick("star",2),  foe:pick("tide",3)},
+    {suit:"thorn", you:null,           foe:pick("thorn",1)}
+  ];
+  S.hand = [pick("ember",1), pick("tide",4), pick("thorn",2), pick("star",3), pick("ember",4)];
+  S.foeHand = S.foeHand.slice(0,4); S.sel = 3; S.selShrine = 1;
+  render();
+  log("Your Eclipse Hound resonates toward the Tide Shrine. Press Play — or yield the round.");
+  if(scene !== "battle"){
+    S.youLife = scene==="victory" ? 6 : 0; S.foeLife = scene==="victory" ? 0 : 5;
+    endMatch(false);
+  }
+}
+</script>
+</body>
+</html>
